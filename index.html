@@ -49,12 +49,21 @@ function provider(){
 async function ensureChain(wallet){
   var current=await wallet.request({method:'eth_chainId'});
   if(parseInt(current,16)===CHAIN_ID)return;
-  say('در حال سوییچ به شبکه‌ی GenLayer Studio… اگر Rabby پرسید، تأیید کن.');
+  say('در حال اضافه‌کردن شبکه‌ی GenLayer Studionet به Rabby… اگر Rabby پرسید، تأیید کن.');
+  try{
+    await wallet.request({method:'wallet_addEthereumChain',params:[{chainId:CHAIN_HEX,chainName:'GenLayer Studionet',nativeCurrency:{name:'GEN',symbol:'GEN',decimals:18},rpcUrls:[RPC],blockExplorerUrls:['https://explorer-studio.genlayer.com']}]});
+  }catch(e){
+    throw new Error('اضافه‌کردن شبکه‌ی GenLayer Studionet به Rabby انجام نشد: '+errText(e)+' — در Rabby تأییدش کن یا صفحه را ریلود کن و دوباره بزن.');
+  }
+  say('شبکه اضافه شد. در حال سوییچ به GenLayer Studionet… اگر Rabby پرسید، تأیید کن.');
   try{
     await wallet.request({method:'wallet_switchEthereumChain',params:[{chainId:CHAIN_HEX}]});
   }catch(e){
-    if(Number(e.code)!==4902)throw e;
-    await wallet.request({method:'wallet_addEthereumChain',params:[{chainId:CHAIN_HEX,chainName:'GenLayer Studio',nativeCurrency:{name:'GEN',symbol:'GEN',decimals:18},rpcUrls:[RPC]}]});
+    throw new Error('سوییچ به شبکه‌ی GenLayer Studionet انجام نشد: '+errText(e)+' — در Rabby شبکه را دستی به GenLayer Studionet عوض کن و دوباره دکمه‌ی اتصال را بزن.');
+  }
+  current=await wallet.request({method:'eth_chainId'});
+  if(parseInt(current,16)!==CHAIN_ID){
+    throw new Error('شبکه هنوز GenLayer Studionet نیست (chainId فعلی: '+current+'). در Rabby شبکه را عوض کن و دوباره دکمه‌ی اتصال را بزن.');
   }
 }
 el('connect').addEventListener('click',async function(){
