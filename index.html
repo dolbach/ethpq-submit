@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ارسال مستقیم ادعای ethpq</title>
+<style>
+body{font-family:Tahoma,sans-serif;background:#171717;color:#f5f5f5;max-width:680px;margin:40px auto;padding:0 18px;line-height:2}
+button{background:#ff6a00;color:#fff;border:0;border-radius:8px;padding:12px 26px;font-size:17px;cursor:pointer;margin:8px 0}
+button:disabled{opacity:.45;cursor:not-allowed}
+.box{background:#242424;border-radius:10px;padding:16px;word-break:break-all}
+.ltr{direction:ltr;text-align:left}
+a{color:#ffb37a}
+#status{background:#242424;border-radius:10px;padding:12px 16px}
+</style>
+</head>
+<body>
+<h2>ارسال مستقیم ادعای ethpq</h2>
+<p>این صفحه باگ صفحه‌ی pnp.fun را دور می‌زند و همان تراکنش سابمیت را مستقیم با Rabby می‌فرستد. کلید خصوصی هیچ‌جا وارد نمی‌شود.</p>
+<p>اکانت لازم:</p>
+<div class="box ltr">0xb0f5c1c071646e1071ec7daf79cc225de66bd92d</div>
+<button id="connect" type="button">۱. اتصال Rabby</button><br>
+<button id="submit" type="button" disabled>۲. ارسال سابمیت</button>
+<p id="status">صفحه در حال آماده‌شدن است…</p>
+<p id="tx" class="ltr"></p>
+<script>
+(function(){
+'use strict';
+var REQUIRED='0xb0f5c1c071646e1071ec7daf79cc225de66bd92d';
+var INTAKE='0x447D54181176bba0f25C7AC86995395F4d855E6d';
+var ARGS=['a6b264b826d5b513791f1c3318047ab379ffbaaef2e4cf54d5243799dc829910',6733,8188588341];
+var CHAIN_ID=61999, CHAIN_HEX='0xf227', RPC='https://studio.genlayer.com/api';
+var MAX_FEE=250000000000000000n, ROTATIONS=5;
+var ESTIMATE={leaderTimeunitsAllocation:100n,validatorTimeunitsAllocation:200n,appealRounds:0n,rotations:[5n]};
+var account=null;
+function el(id){return document.getElementById(id);}
+function say(t){el('status').textContent=t;}
+function errText(e){return (e&& (e.shortMessage||e.message)) || String(e);}
+window.addEventListener('error',function(ev){say('خطای صفحه: '+(ev.message||'نامشخص')+' — اسکرین‌شات را برای Muse بفرست.');});
+
+function provider(){
+  var p=window.ethereum;
+  if(!p){
+    say('❌ Rabby در این مرورگر پیدا نشد. این لینک را در کروم خودت باز کن، مطمئن شو افزونه‌ی Rabby فعال و آنلاک است، بعد صفحه را ریلود کن.');
+    return null;
+  }
+  return p;
+}
+async function ensureChain(wallet){
+  var current=await wallet.request({method:'eth_chainId'});
+  if(parseInt(current,16)===CHAIN_ID)return;
+  say('در حال سوییچ به شبکه‌ی GenLayer Studio… اگر Rabby پرسید، تأیید کن.');
+  try{
+    await wallet.request({method:'wallet_switchEthereumChain',params:[{chainId:CHAIN_HEX}]});
+  }catch(e){
+    if(Number(e.code)!==4902)throw e;
+    await wallet.request({method:'wallet_addEthereumChain',params:[{chainId:CHAIN_HEX,chainName:'GenLayer Studio',nativeCurrency:{name:'GEN',symbol:'GEN',decimals:18},rpcUrls:[RPC]}]});
+  }
+}
+el('connect').addEventListener('click',async function(){
+  say('کلیک ثبت شد. در حال بررسی Rabby…');
+  try{
+    var wallet=provider();
+    if(!wallet)return;
+    say('Rabby پیدا شد. پنجره‌ی اتصال باید باز شود؛ آن را تأیید کن.');
+    var accounts=await wallet.request({method:'eth_requestAccounts'});
+    account=accounts&&accounts[0];
+    if(!account)throw new Error('هیچ اکانتی برنگشت؛ Rabby را آنلاک کن و دوباره بزن.');
+    if(account.toLowerCase()!==REQUIRED.toLowerCase()){
+      el('submit').disabled=true;
+      say('❌ اکانت اشتباه است: '+account+' — در Rabby اکانت shadabAgent یعنی '+REQUIRED+' را انتخاب کن و دوباره دکمه‌ی اتصال را بزن.');
+      return;
+    }
+    await ensureChain(wallet);
+    el('submit').disabled=false;
+    say('✅ وصل شدی با اکانت درست و شبکه‌ی GenLayer Studio. حالا دکمه‌ی ارسال سابمیت را بزن.');
+  }catch(e){
+    say('خطای اتصال: '+errText(e)+' — اگر پنجره‌ی Rabby باز نشد، افزونه را آنلاک کن، صفحه را ریلود کن و دوباره بزن.');
+  }
+});
+
+function requireQuote(q){
+  var d=q&&q.distribution;
+  var keys=['leaderTimeunitsAllocation','validatorTimeunitsAllocation','appealRounds','executionBudgetPerRound','executionConsumed','totalMessageFees','maxPriceGenPerTimeUnit','storageFeeMaxGasPrice','receiptFeeMaxGasPrice'];
+  var bad=!q||!q.policy||typeof q.policy.enabled!=='boolean'||typeof q.feeValue!=='bigint'||q.feeValue<0n||q.feeValue>MAX_FEE||(q.policy.enabled&&q.feeValue===0n)||!d||keys.some(function(k){return typeof d[k]!=='bigint'||d[k]<0n;})||d.leaderTimeunitsAllocation!==100n||d.validatorTimeunitsAllocation!==200n||d.appealRounds!==0n||d.executionConsumed!==0n||d.totalMessageFees!==0n||!Array.isArray(d.rotations)||d.rotations.length!==1||d.rotations[0]!==5n||(q.messageAllocations!==undefined&&(!Array.isArray(q.messageAllocations)||q.messageAllocations.length!==0));
+  if(bad)throw new Error('برآورد کارمزد معتبر نیست یا از سقف 0.25 GEN بیشتر است؛ تراکنشی ارسال نشد');
+  return {distribution:d,feeValue:q.feeValue};
+}
+function withStudioFees(client){
+  var send=client.writeContract.bind(client);
+  client.writeContract=async function(args){
+    var quote=await client.estimateTransactionFees({leaderTimeunitsAllocation:ESTIMATE.leaderTimeunitsAllocation,validatorTimeunitsAllocation:ESTIMATE.validatorTimeunitsAllocation,appealRounds:ESTIMATE.appealRounds,rotations:[5n]});
+    var merged={};for(var k in args)merged[k]=args[k];
+    merged.consensusMaxRotations=ROTATIONS;
+    merged.fees=requireQuote(quote);
+    return send(merged);
+  };
+  return client;
+}
+el('submit').addEventListener('click',async function(){
+  say('کلیک ارسال ثبت شد. در حال لود کتابخانه‌ی GenLayer…');
+  el('submit').disabled=true;
+  try{
+    var wallet=provider();
+    if(!wallet){el('submit').disabled=false;return;}
+    if(!account)throw new Error('اول دکمه‌ی اتصال Rabby را بزن.');
+    var lib,chains;
+    try{
+      lib=await import('https://esm.sh/genlayer-js@2.0.0-rc.3');
+      chains=await import('https://esm.sh/genlayer-js@2.0.0-rc.3/chains');
+    }catch(e){
+      throw new Error('کتابخانه‌ی GenLayer لود نشد ('+errText(e)+'). اینترنت یا فیلترشکن را چک کن، صفحه را ریلود کن و دوباره وصل شو.');
+    }
+    say('کتابخانه لود شد. در حال آماده‌سازی تراکنش… در Rabby تأییدش کن.');
+    var signer=withStudioFees(lib.createClient({chain:chains.studionet,account:account,provider:wallet}));
+    var tx=await signer.writeContract({address:INTAKE,functionName:'submit',args:ARGS,leaderOnly:false});
+    el('tx').innerHTML='Tx: <a target="_blank" href="https://explorer-studio.genlayer.com/tx/'+tx+'">'+tx+'</a>';
+    say('ارسال شد. منتظر نهایی‌شدن روی Studionet… هش تراکنش را برای Muse بفرست.');
+    var client=lib.createClient({chain:chains.studionet});
+    await client.waitForTransactionReceipt({hash:tx,status:'FINALIZED',retries:120});
+    say('✅ سابمیت نهایی شد. هش تراکنش را برای Muse بفرست.');
+  }catch(e){
+    say('خطای ارسال: '+errText(e)+' — قبل از تلاش دوباره، اسکرین‌شات را برای Muse بفرست.');
+    el('submit').disabled=false;
+  }
+});
+say(window.ethereum?'صفحه آماده است. دکمه‌ی اتصال Rabby را بزن.':'صفحه آماده است، ولی Rabby در این مرورگر دیده نمی‌شود. لینک را در کروم خودت باز کن و افزونه‌ی Rabby را فعال و آنلاک کن.');
+})();
+</script>
+</body>
+</html>
